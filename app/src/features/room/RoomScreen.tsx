@@ -1,7 +1,8 @@
-import { Check, Copy, Mic, MicOff, UserRoundPlus } from "lucide-react";
+import { Check, Copy, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
 import { AppBar } from "@/components/game/AppBar";
 import { Button } from "@/components/ui/button";
+import { GameCommsDock } from "@/features/chat/GameCommsDock";
 import { RoomEmptySlot, RoomPlayerCard } from "./RoomPlayerCard";
 import { useSocialStore } from "@/lib/social/store";
 import { cn } from "@/lib/utils";
@@ -20,9 +21,6 @@ export function RoomScreen() {
   const toggleReady = useSocialStore((s) => s.toggleReady);
   const startRoomGame = useSocialStore((s) => s.startRoomGame);
   const openFriends = useSocialStore((s) => s.openFriends);
-  const netOnline = useSocialStore((s) => s.netOnline);
-  const micOn = useSocialStore((s) => s.micOn);
-  const toggleMic = useSocialStore((s) => s.toggleMic);
 
   const [copied, setCopied] = useState(false);
 
@@ -47,7 +45,7 @@ export function RoomScreen() {
   };
 
   return (
-    <div className="screen-enter flex h-full flex-col px-[4%] py-[3.5%]">
+    <div className="screen-enter relative flex h-full flex-col px-[4%] py-[3.5%]">
       <AppBar
         title="房间大厅"
         subtitle={
@@ -58,18 +56,6 @@ export function RoomScreen() {
         onBack={leaveRoom}
         right={
           <>
-            {netOnline ? (
-              <Button
-                variant="outline"
-                onClick={toggleMic}
-                aria-pressed={micOn}
-                title={micOn ? "关闭麦克风" : "开启麦克风"}
-              >
-                {micOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
-                {micOn ? "语音开" : "语音关"}
-              </Button>
-            ) : null}
-
             <button
               type="button"
               onClick={copyCode}
@@ -157,6 +143,9 @@ export function RoomScreen() {
             : "点击「准备」通知房主，全员准备后自动开始。"}
         </p>
       )}
+
+      {/* 语音/聊天悬浮列（与游戏内同一套：麦克风 + 聊天面板） */}
+      <GameCommsDock />
     </div>
   );
 }

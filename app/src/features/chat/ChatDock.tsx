@@ -25,6 +25,18 @@ export function ChatDock() {
   // 语音实时状态（联机时由 voiceManager 写入）
   const myLevel = useVoiceStore((s) => s.levels["me"] ?? 0);
   const micError = useVoiceStore((s) => s.micError);
+  const peerStates = useVoiceStore((s) => s.peerStates);
+
+  // WebRTC 连接状态徽章（诊断用：房间里有其他玩家时才显示）
+  const peerList = Object.values(peerStates);
+  const connBadge =
+    peerList.length === 0
+      ? null
+      : peerList.some((p) => p === "failed")
+        ? ("failed" as const)
+        : peerList.every((p) => p === "connected")
+          ? ("ok" as const)
+          : ("connecting" as const);
 
   // 演示模式：语音开启 + 发言阶段轮到本机玩家
   const speakingInGame = useGameStore(
@@ -54,6 +66,23 @@ export function ChatDock() {
         )}
       >
         {micOn ? <Mic className="size-5" /> : <MicOff className="size-5" />}
+        {connBadge ? (
+          <span
+            title={
+              connBadge === "ok"
+                ? "语音已连接"
+                : connBadge === "connecting"
+                  ? "语音连接中……"
+                  : "语音连接失败，网络受限"
+            }
+            className={cn(
+              "absolute -top-0.5 -left-0.5 size-3 rounded-full ring-2 ring-surface",
+              connBadge === "ok" && "bg-emerald-500",
+              connBadge === "connecting" && "animate-pulse bg-amber-500",
+              connBadge === "failed" && "bg-rose-500",
+            )}
+          />
+        ) : null}
         {voiceActive ? (
           <span className="mic-bars absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-surface px-1.5 py-1 text-primary shadow-[var(--shadow-press)]">
             <span />

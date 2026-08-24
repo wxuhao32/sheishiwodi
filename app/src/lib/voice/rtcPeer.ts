@@ -10,10 +10,24 @@
 import { setPeerState } from "./voiceStore";
 import { sendVoiceSignal, type VoiceSignalData } from "./signaling";
 
-/** STUN 打洞（公网跨网络场景；无需 TURN —— 朋友局 P2P 直连足够） */
+/**
+ * ICE 配置（大陆网络环境优先）：
+ * - Google STUN 在大陆被墙：不仅打不通，还会拖慢候选收集（等超时），移除
+ * - 小米 / Cloudflare STUN：大陆可用的 UDP 打洞
+ * - OpenRelay 免费 TURN（TCP 80/443/TLS）：跨运营商对称 NAT 的最终兜底，
+ *   朋友局音频 ~40kbps/路，中继完全够用；直连通了 ICE 自动优先直连
+ */
 const ICE_SERVERS: RTCIceServer[] = [
-  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
-  { urls: "stun:stun.cloudflare.com:3478" },
+  { urls: ["stun:stun.miwifi.com:3478", "stun:stun.cloudflare.com:3478"] },
+  {
+    urls: [
+      "turn:openrelay.metered.ca:80",
+      "turn:openrelay.metered.ca:443",
+      "turns:openrelay.metered.ca:443?transport=tcp",
+    ],
+    username: "openrelayproject",
+    credential: "openrelayproject",
+  },
 ];
 
 export interface VoicePeerCallbacks {
