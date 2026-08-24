@@ -11,18 +11,32 @@
  * 用法：vite build 之后、cap sync 之前运行（cwd = app/）：
  *   node scripts/sync-shell-hashes.mjs
  */
-import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  copyFileSync,
+  existsSync,
+} from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const appRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const webDir = join(appRoot, ".vercel", "output", "static");
 const assetsDir = join(webDir, "assets");
+const shellFile = join(webDir, "_shell.html");
+const webIndex = join(webDir, "index.html");
 
 if (!existsSync(assetsDir)) {
   console.error(`[sync-shell-hashes] 未找到构建产物目录: ${assetsDir}`);
   console.error("请先运行 vite build（CAPACITOR=1）。");
   process.exit(1);
+}
+
+// Capacitor webDir 需要入口 index.html：构建只产出 _shell.html，缺则补齐
+if (!existsSync(webIndex) && existsSync(shellFile)) {
+  copyFileSync(shellFile, webIndex);
+  console.log(`已复制: _shell.html -> index.html`);
 }
 
 // 实际产物清单：前缀.扩展名 → 文件名
