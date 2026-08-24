@@ -129,6 +129,43 @@ export function getMicTrack(): MediaStreamTrack | null {
 }
 
 /* ------------------------------------------------------------------ */
+/* 静音占位音轨                                                        */
+/* ------------------------------------------------------------------ */
+
+let silentTrack: MediaStreamTrack | null = null;
+
+/**
+ * 静音占位音轨：本地未开麦时挂到 sender。
+ *
+ * 为什么必要：answerer 在未开麦时处理 offer，若 sender 无音轨，
+ * Chrome 的 createAnswer 会把 m-line 方向降级为 recvonly（本地无轨可发）。
+ * 之后开麦 replaceTrack 虽挂上真实音轨，但 SDP 方向仍为 recvonly，
+ * RTP 永不发送 → 对方永远听不到。挂一个静音轨保证 sender 始终有 track，
+ * SDP 恒为 sendrecv，开麦换真实轨即刻可发，无需重协商。
+ */
+export function ensureSilentTrack(): MediaStreamTrack | null {
+  if (silentTrack && silentTrack.readyState === "live") return silentTrack;
+  try {
+    const AC =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    const ctx = new AC();
+    const dest = ctx.createMediaStreamDestination();
+    const src = ctx.createBufferSource();
+    const buf = ctx.createBuffer(1, ctx.sampleRate / 10, ctx.sampleRate);
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(dest);
+    src.start();
+    silentTrack = dest.stream.getAudioTracks()[0] ?? null;
+  } catch {
+    silentTrack = null;
+  }
+  return silentTrack;
+}
+
+/* ------------------------------------------------------------------ */
 /* 远端播放                                                             */
 /* ------------------------------------------------------------------ */
 

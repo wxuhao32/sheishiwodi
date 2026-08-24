@@ -7,7 +7,8 @@
  * - Offer 方由确定性规则决定（数字 id 较小者），杜绝双方同时发 offer 的 glare
  * - ICE Candidate 满答前先入队，setRemoteDescription 后统一 flush
  */
-import { setPeerState } from "./voiceStore";
+import { ensureSilentTrack } from "./audio";
+import { setPeerState, setPeerStats } from "./voiceStore";
 import { sendVoiceSignal, type VoiceSignalData } from "./signaling";
 
 /**
@@ -136,7 +137,8 @@ export class VoicePeer {
   async startAsOfferer(localTrack: MediaStreamTrack | null): Promise<void> {
     if (this.closed) return;
     const transceiver = this.pc.addTransceiver("audio", { direction: "sendrecv" });
-    await transceiver.sender.replaceTrack(localTrack);
+    // 未开麦也挂静音占位轨：保证 offer SDP 为 sendrecv（否则 offer 会被降级 recvonly）
+    await transceiver.sender.replaceTrack(localTrack ?? ensureSilentTrack());
     const offer = await this.pc.createOffer();
     await this.pc.setLocalDescription(offer);
     sendVoiceSignal(this.peerId, { kind: "offer", sdp: offer.sdp ?? "" });
@@ -146,12 +148,19 @@ export class VoicePeer {
   async handleOffer(sdp: string, localTrack: MediaStreamTrack | null): Promise<void> {
     if (this.closed) return;
     await this.pc.setRemoteDescription({ type: "offer", sdp });
-    // 远端 offer 已在本端创建 audio transceiver；把本地音轨挂上（未开麦时为 null）。
-    // 注意：此刻 receiver.track 可能尚未就绪（ontrack 未触发），
-    // 不能依赖 receiver.track.kind 查找——否则先开麦的 answerer 会漏挂音轨
-    // （单向无声：offerer 能听到 answerer？反之为单向不通），直接取第一个 transceiver。
+    // 远端 offer 已在本端创建 audio transceiver；把本地音轨挂上（未开麦时挂静音占位轨）。
     const audio = this.pc.getTransceivers()[0];
-    if (audio && audio.sender) await audio.sender.replaceTrack(localTrack);
+    if (audio) {
+      // 显式保持 sendrecv：即使现在未开麦，后续开麦 replaceTrack 即可发，无需重协商
+      try {
+        audio.direction = "sendrecv";
+      } catch {
+        /* 个别内核只读：忽略 */
+      }
+      if (audio.sender) {
+        await audio.sender.replaceTrack(localTrack ?? ensureSilentTrack());
+      }
+    }
     const answer = await this.pc.createAnswer();
     await this.pc.setLocalDescription(answer);
     await this.flushCandidates();
@@ -192,12 +201,40 @@ export class VoicePeer {
     }
   }
 
-  /** 开/关麦：仅替换音轨，不重协商 */
+  /** 开/关麦：仅替换音轨，不重协商（关麦挂静音占位轨，保持 SDP sendrecv） */
   async setLocalTrack(track: MediaStreamTrack | null): Promise<void> {
     if (this.closed) return;
     // 与 handleOffer 同理：不依赖 receiver.track.kind 查找
     const audio = this.pc.getTransceivers()[0];
-    if (audio && audio.sender) await audio.sender.replaceTrack(track);
+    if (audio && audio.sender) {
+      await audio.sender.replaceTrack(track ?? ensureSilentTrack());
+    }
+  }
+
+  /** 采样连接统计（getStats）→ voiceStore，供 UI 诊断显示。 */
+  async sampleStats(): Promise<void> {
+    if (this.closed) return;
+    try {
+      const stats = await this.pc.getStats();
+      let send = 0;
+      let recv = 0;
+      stats.forEach((r) => {
+        if (
+          r.type === "candidate-pair" &&
+          (r.selected || r.nominated === true) &&
+          r.state === "succeeded"
+        ) {
+          send = Number(r.bytesSent ?? send);
+          recv = Number(r.bytesReceived ?? recv);
+        }
+      });
+      const hasLocalTrack =
+        !!this.pc.getTransceivers()[0]?.sender?.track &&
+        this.pc.getTransceivers()[0]?.sender?.track?.enabled !== false;
+      setPeerStats(this.peerId, { sendBytes: send, recvBytes: recv, hasLocalTrack });
+    } catch {
+      /* getStats 偶发异常：忽略 */
+    }
   }
 
   close(): void {

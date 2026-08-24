@@ -42,6 +42,8 @@ function myId(): string {
   return loadAuth()?.user.id ?? "";
 }
 
+const STATS_INTERVAL_MS = 2000;
+
 class VoiceManager {
   private peers = new Map<string, VoicePeer>();
   /** 当前房间其他玩家的 id 集合（不含自己） */
@@ -49,6 +51,7 @@ class VoiceManager {
   private reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private micOn = false;
   private inited = false;
+  private statsTimer: ReturnType<typeof setInterval> | null = null;
 
   /** 初始化（应用启动时调用一次）：音频引擎 + 预热状态。 */
   init(): void {
@@ -94,6 +97,10 @@ class VoiceManager {
       clearTimeout(t);
       this.reconnectTimers.delete(id);
     }
+    if (this.statsTimer !== null) {
+      clearInterval(this.statsTimer);
+      this.statsTimer = null;
+    }
     this.memberIds.clear();
     if (this.micOn) {
       this.micOn = false;
@@ -102,6 +109,17 @@ class VoiceManager {
     }
     releaseAudio();
     resetVoiceStore();
+  }
+
+  /** 启动连接统计采样（诊断用；每 2s 一轮 getStats）。 */
+  private ensureStatsTimer(): void {
+    if (this.statsTimer !== null) return;
+    const tick = () => {
+      for (const peer of this.peers.values()) {
+        void peer.sampleStats();
+      }
+    };
+    this.statsTimer = setInterval(tick, STATS_INTERVAL_MS);
   }
 
   /* ------------------------- 麦克风开关 ------------------------- */
@@ -189,6 +207,7 @@ class VoiceManager {
       onFailed: () => this.scheduleReconnect(id),
     });
     this.peers.set(id, peer);
+    this.ensureStatsTimer();
     return peer;
   }
 

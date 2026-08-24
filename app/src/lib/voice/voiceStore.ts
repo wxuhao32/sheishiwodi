@@ -8,11 +8,21 @@ import { create } from "zustand";
 
 export type PeerConnState = "connecting" | "connected" | "failed";
 
+/** 每路连接诊断统计（getStats 采样，仅展示用） */
+export interface PeerStats {
+  sendBytes: number;
+  recvBytes: number;
+  /** 本端 sender 是否挂有可用音轨 */
+  hasLocalTrack: boolean;
+}
+
 interface VoiceState {
   /** 玩家 id（含 "me"）→ 音量等级 0~10（整数，避免高频微小变化触发重渲染） */
   levels: Record<string, number>;
   /** 玩家 id → PeerConnection 状态 */
   peerStates: Record<string, PeerConnState>;
+  /** 玩家 id → 连接诊断统计 */
+  peerStats: Record<string, PeerStats>;
   /** 其他玩家的麦克风开关（voice:state 广播，仅展示用） */
   remoteMic: Record<string, boolean>;
   /** 麦克风错误提示（权限拒绝等；由上层自动清除） */
@@ -22,6 +32,7 @@ interface VoiceState {
 export const useVoiceStore = create<VoiceState>(() => ({
   levels: {},
   peerStates: {},
+  peerStats: {},
   remoteMic: {},
   micError: null,
 }));
@@ -51,10 +62,20 @@ export function setRemoteMic(id: string, mic: boolean): void {
   useVoiceStore.setState((s) => ({ remoteMic: { ...s.remoteMic, [id]: mic } }));
 }
 
+export function setPeerStats(id: string, stats: PeerStats): void {
+  useVoiceStore.setState((s) => ({ peerStats: { ...s.peerStats, [id]: stats } }));
+}
+
 export function setMicError(msg: string | null): void {
   useVoiceStore.setState({ micError: msg });
 }
 
 export function resetVoiceStore(): void {
-  useVoiceStore.setState({ levels: {}, peerStates: {}, remoteMic: {}, micError: null });
+  useVoiceStore.setState({
+    levels: {},
+    peerStates: {},
+    peerStats: {},
+    remoteMic: {},
+    micError: null,
+  });
 }

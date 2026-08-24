@@ -26,6 +26,8 @@ export function ChatDock() {
   const myLevel = useVoiceStore((s) => s.levels["me"] ?? 0);
   const micError = useVoiceStore((s) => s.micError);
   const peerStates = useVoiceStore((s) => s.peerStates);
+  const peerStats = useVoiceStore((s) => s.peerStats);
+  const roomPlayers = useSocialStore((s) => s.room?.players ?? []);
 
   // WebRTC 连接状态徽章（诊断用：房间里有其他玩家时才显示）
   const peerList = Object.values(peerStates);
@@ -37,6 +39,12 @@ export function ChatDock() {
         : peerList.every((p) => p === "connected")
           ? ("ok" as const)
           : ("connecting" as const);
+
+  // 语音连接诊断（联机且已建立连接时显示每路收发字节/本机音轨）
+  const peerIds = Object.keys(peerStats);
+  const kb = (n: number) => `${(n / 1024).toFixed(0)}K`;
+  const peerName = (id: string) =>
+    roomPlayers.find((p) => p.id === id)?.name ?? `#${id.slice(-4)}`;
 
   // 演示模式：语音开启 + 发言阶段轮到本机玩家
   const speakingInGame = useGameStore(
@@ -123,6 +131,23 @@ export function ChatDock() {
           </span>
         ) : null}
       </button>
+
+      {/* 语音连接诊断（联机调试用）：每路 发↑/收↓/本机音轨 */}
+      {netOnline && peerIds.length > 0 ? (
+        <div className="rounded-xl border border-border bg-surface/90 px-2 py-1.5 text-[0.6rem] leading-relaxed text-muted shadow-[var(--shadow-card)]">
+          {peerIds.map((id) => {
+            const s = peerStats[id];
+            return (
+              <div key={id} className="whitespace-nowrap">
+                {peerName(id)} ↑{kb(s?.sendBytes ?? 0)} ↓{kb(s?.recvBytes ?? 0)}{" "}
+                <span className={s?.hasLocalTrack ? "text-emerald-500" : "text-rose-500"}>
+                  轨{s?.hasLocalTrack ? "✓" : "✗"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
