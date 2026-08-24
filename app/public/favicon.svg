@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="谁是卧底">
+  <rect width="32" height="32" rx="7" fill="#1F4E46"/>
+  <rect x="9" y="5.5" width="14" height="21" rx="2.2" fill="#F4F1EC"/>
+  <path fill="#1F4E46" d="M11 16c2.4-3.1 7.6-3.1 10 0-2.4 3.1-7.6 3.1-10 0z"/>
+</svg>

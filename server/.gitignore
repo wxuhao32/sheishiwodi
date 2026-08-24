@@ -1,0 +1,8 @@
+# 运行时数据（绝不提交）
+data/
+.venv/
+__pycache__/
+*.pyc
+.secret_key
+tunnel/cloudflared.exe
+tunnel/tunnel_config.json

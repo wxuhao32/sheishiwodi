@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "谁是卧底",
+      "hasCanvas": false,
+      "bodyTextLen": 58,
+      "bodyTextHash": "93b69f353c833c9239cf12b94daacc434d3492fc131675a736adf0fc064cc883",
+      "bodyTextPrefix": "? 身份 四人局 · 本地试玩 谁是卧底 找出那个拿了不同词语的人。描述、观察、投票。 开始游戏 游戏规则 · 设置",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "谁是卧底",
+      "hasCanvas": false,
+      "bodyTextLen": 58,
+      "bodyTextHash": "93b69f353c833c9239cf12b94daacc434d3492fc131675a736adf0fc064cc883",
+      "bodyTextPrefix": "? 身份 四人局 · 本地试玩 谁是卧底 找出那个拿了不同词语的人。描述、观察、投票。 开始游戏 游戏规则 · 设置",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}
