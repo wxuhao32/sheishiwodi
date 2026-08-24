@@ -146,9 +146,12 @@ export class VoicePeer {
   async handleOffer(sdp: string, localTrack: MediaStreamTrack | null): Promise<void> {
     if (this.closed) return;
     await this.pc.setRemoteDescription({ type: "offer", sdp });
-    // 远端 offer 已在本端创建对应 transceiver；把本地音轨挂上（未开麦时为 null）
-    const audio = this.pc.getTransceivers().find((t) => t.receiver.track?.kind === "audio");
-    if (audio) await audio.sender.replaceTrack(localTrack);
+    // 远端 offer 已在本端创建 audio transceiver；把本地音轨挂上（未开麦时为 null）。
+    // 注意：此刻 receiver.track 可能尚未就绪（ontrack 未触发），
+    // 不能依赖 receiver.track.kind 查找——否则先开麦的 answerer 会漏挂音轨
+    // （单向无声：offerer 能听到 answerer？反之为单向不通），直接取第一个 transceiver。
+    const audio = this.pc.getTransceivers()[0];
+    if (audio && audio.sender) await audio.sender.replaceTrack(localTrack);
     const answer = await this.pc.createAnswer();
     await this.pc.setLocalDescription(answer);
     await this.flushCandidates();
@@ -192,8 +195,9 @@ export class VoicePeer {
   /** 开/关麦：仅替换音轨，不重协商 */
   async setLocalTrack(track: MediaStreamTrack | null): Promise<void> {
     if (this.closed) return;
-    const audio = this.pc.getTransceivers().find((t) => t.receiver.track?.kind === "audio");
-    if (audio) await audio.sender.replaceTrack(track);
+    // 与 handleOffer 同理：不依赖 receiver.track.kind 查找
+    const audio = this.pc.getTransceivers()[0];
+    if (audio && audio.sender) await audio.sender.replaceTrack(track);
   }
 
   close(): void {
