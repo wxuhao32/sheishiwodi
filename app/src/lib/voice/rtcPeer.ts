@@ -43,6 +43,12 @@ export class VoicePeer {
   private cb: VoicePeerCallbacks;
   /** 远端描述就绪前缓存的 ICE Candidate */
   private pendingCandidates: RTCIceCandidateInit[] = [];
+  /** streams 缺失时自建的聚合流（Android WebView msid 关联差异） */
+  private aggStream: MediaStream | null = null;
+  /** 已绑定播放的远端流（用于重绑/兜底判重） */
+  private remoteStream: MediaStream | null = null;
+  /** 已挂 onunmute 重绑监听的 track（避免重复挂） */
+  private trackBound = false;
   private closed = false;
 
   constructor(peerId: string, cb: VoicePeerCallbacks) {
@@ -54,16 +60,76 @@ export class VoicePeer {
         sendVoiceSignal(peerId, { kind: "candidate", candidate: e.candidate.toJSON() });
       }
     };
+
+    /*
+     * 远端媒体绑定（三保险，参考 CET4Prep webrtc.js v9.132 修复）：
+     * 部分 Android WebView（Unified Plan / msid 关联差异）ontrack 的
+     * ev.streams 是空数组——旧代码直接丢弃远端轨 → ICE 接通但永远无声。
+     * ① streams 缺失时自建聚合 MediaStream 收轨；
+     * ② track 真正来数据（onunmute）时重绑+播放（覆盖流式媒体延迟到达、
+     *    autoplay 被吞的场景）；
+     * ③ ICE connected 时终极兜底：远端仍未绑流 → 从 getReceivers() 重建。
+     */
     this.pc.ontrack = (e) => {
-      if (!this.closed && e.streams[0]) this.cb.onTrack(e.streams[0]);
+      if (this.closed) return;
+      let stream = e.streams && e.streams[0] ? e.streams[0] : null;
+      if (!stream && typeof MediaStream === "function") {
+        // ① 无 msid 关联：自建聚合流（行为与对端原流等价）
+        if (!this.aggStream) this.aggStream = new MediaStream();
+        try {
+          this.aggStream.addTrack(e.track);
+        } catch {
+          /* 忽略重复添加 */
+        }
+        stream = this.aggStream;
+      }
+      if (!stream) return;
+      this.remoteStream = stream;
+      this.bindRemote();
+      // ② 轨道来数据时重绑，确保 srcObject/play 真正生效
+      if (e.track && !this.trackBound) {
+        this.trackBound = true;
+        e.track.onunmute = () => {
+          if (!this.closed) this.bindRemote();
+        };
+      }
     };
+
     this.pc.onconnectionstatechange = () => {
       if (this.closed) return;
       const st = this.pc.connectionState;
-      setPeerState(peerId, st === "connected" ? "connected" : st === "failed" ? "failed" : "connecting");
-      if (st === "failed") this.cb.onFailed();
+      if (st === "connected") {
+        // ③ 终极兜底：ICE 已通但远端仍未绑流 → 从 receivers 重建
+        if (!this.remoteStream && typeof this.pc.getReceivers === "function") {
+          const tracks = this.pc
+            .getReceivers()
+            .filter((r) => r.track)
+            .map((r) => r.track);
+          if (tracks.length && typeof MediaStream === "function") {
+            const ms = new MediaStream();
+            for (const t of tracks) {
+              try {
+                ms.addTrack(t);
+              } catch {
+                /* 忽略 */
+              }
+            }
+            this.remoteStream = ms;
+            this.bindRemote();
+          }
+        }
+        setPeerState(peerId, "connected");
+      } else {
+        setPeerState(peerId, st === "failed" ? "failed" : "connecting");
+        if (st === "failed") this.cb.onFailed();
+      }
     };
     setPeerState(peerId, "connecting");
+  }
+
+  /** 绑定/重绑远端流到播放层（幂等：重复调用安全） */
+  private bindRemote(): void {
+    if (this.remoteStream) this.cb.onTrack(this.remoteStream);
   }
 
   /** 作为发起方（数字 id 较小）：建 transceiver → offer */

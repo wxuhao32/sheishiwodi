@@ -67,6 +67,12 @@ export function ChatPanel() {
     if (!chatDraft.trim()) return; // 空文本：保持焦点继续输入
     sendChat();
     inputRef.current?.blur();
+    // 兜底：个别 WebView 失焦竞争，焦点仍滞留输入框 → 延时强制失焦
+    window.setTimeout(() => {
+      if (document.activeElement === inputRef.current) {
+        inputRef.current?.blur();
+      }
+    }, 120);
   };
 
   /* --------------------- 智能滚动（跟随/回看两不误） --------------------- */

@@ -72,7 +72,22 @@ export async function startMicCapture(): Promise<MediaStreamTrack> {
     throw new Error("此设备不支持麦克风采集");
   }
   if (micStream) return micStream.getAudioTracks()[0];
-  micStream = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS });
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS });
+  } catch (err) {
+    // Android WebView 首次录音初始化偶发 NotReadableError：关闭原生处理重试一次
+    // （参考 CET4Prep media.js 降级策略；正常设备几乎不会走到这里）
+    const name = err instanceof Error ? err.name : String(err);
+    if (name !== "NotReadableError") throw err;
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 1,
+      },
+    });
+  }
   const track = micStream.getAudioTracks()[0];
   if (!track) {
     stopMicCapture();
