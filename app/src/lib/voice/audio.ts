@@ -130,9 +130,21 @@ export function attachRemoteStream(peerId: string, stream: MediaStream): void {
     const el = document.createElement("audio");
     el.autoplay = true;
     el.setAttribute("playsinline", "");
+    // Android WebView：未插入文档树的 audio 元素不会真正发声，
+    // 必须挂载到 DOM（视觉隐藏，不占布局）
+    el.style.cssText =
+      "position:fixed;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none;";
+    document.body.appendChild(el);
     // 独立元素播放，绝不接入 AudioContext destination（避免双重播放/回环）
     el.srcObject = stream;
-    void el.play().catch(() => undefined);
+    void el.play().catch(() => {
+      // 播放被拒（极少见）：挂载后的任意用户手势兜底重试
+      const retry = () => {
+        void el.play().catch(() => undefined);
+        window.removeEventListener("pointerdown", retry);
+      };
+      window.addEventListener("pointerdown", retry);
+    });
     const source = audioCtx.createMediaStreamSource(stream);
     const analyser = audioCtx.createAnalyser();
     analyser.fftSize = 512;

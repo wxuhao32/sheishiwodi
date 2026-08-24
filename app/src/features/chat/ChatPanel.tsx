@@ -47,6 +47,7 @@ export function ChatPanel() {
   const scrollRef = useRef<HTMLDivElement>(null);
   /** 用户是否停留在消息底部（跟随新消息） */
   const atBottomRef = useRef(true);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [showJump, setShowJump] = useState(false);
 
   // 键盘弹出且焦点在聊天输入框时，仅本面板避让，游戏主界面不受影响
@@ -56,6 +57,17 @@ export function ChatPanel() {
   const lift = imeOpen
     ? Math.min(imeInset, Math.round(window.innerHeight * 0.6))
     : 0;
+
+  /**
+   * 发送后失焦输入框：游戏内聊天发完即回游戏，
+   * 同时解决部分输入法横屏收起时不上报 geometrychange、
+   * 面板滞留紧凑模式的问题（失焦使 usePanelImeInset 归零）。
+   */
+  const sendAndBlur = () => {
+    if (!chatDraft.trim()) return; // 空文本：保持焦点继续输入
+    sendChat();
+    inputRef.current?.blur();
+  };
 
   /* --------------------- 智能滚动（跟随/回看两不误） --------------------- */
 
@@ -248,17 +260,18 @@ export function ChatPanel() {
         )}
         onSubmit={(e) => {
           e.preventDefault();
-          sendChat();
+          sendAndBlur();
         }}
       >
         <input
+          ref={inputRef}
           value={chatDraft}
           onChange={(e) => setChatDraft(e.target.value)}
           onKeyDown={(e) => {
             // 中文输入法组词确认的 Enter 不算发送（isComposing）
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault(); // Enter = 发送而非换行；也避免 form 双重提交
-              sendChat();
+              sendAndBlur();
             }
           }}
           maxLength={60}
