@@ -295,26 +295,3 @@ npm run check:auth                  # 鉴权不变量检查
 ```
 
 ---
-
-## 🐛 常见问题
-
-**Q: push 后只看到 4 个文件？**
-A: 第一次 push 上百个文件，如果断网续传会触发 GitHub 的非快进保护。先 `git pull --rebase` 再 push，或直接 `git push -u origin master --force-with-lease`（仅当远端没有别人提交时）。
-
-**Q: Tunnel 一开就 530 报错？**
-A: 关掉 VPN / Clash 的 TUN 模式，Cloudflare 数据通道在 TUN 模式下会被拦截。`start.bat` 启动前会主动提醒。
-
-**Q: Android 真机 WebRTC 听不到对方？**
-A: 这是已修复的 v9.132 同款 bug（commit `f7a6c4b` / `7a7aae1` / `3ab1659`）：
-1. 未开麦时 sender 无音轨 → `createAnswer` 降级 recvonly → 开麦后 RTP 永不发送。**用静音占位音轨保持 SDP `sendrecv`**
-2. answerer 先开麦后收 offer → `receiver.track` 未就绪 → `find` 失败漏挂音轨。**改用第一个 `transceiver`**
-3. ontrack `streams` 为空时 → **自建聚合流兜底** + onunmute 重绑播放 + ICE connected 从 receivers 重建
-
-**Q: 数据库里能看到别人明文密码吗？**
-A: 不能。`users.password_hash` 是 Argon2id 哈希，没有 salt 也几乎不可逆。
-
----
-
-## 📝 License
-
-MIT — 见 [LICENSE](LICENSE)（如未提供，按 MIT 处理）。
